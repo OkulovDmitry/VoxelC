@@ -30,6 +30,7 @@ const OpInfo op_info[NUMBER_OF_OPERATIONS] = {
     {.operation_ord = "<=", .operation_tex = "<=", .priority = 0, .min_children = 2, .max_children = 2},
     {.operation_ord = ">=", .operation_tex = ">=", .priority = 0, .min_children = 2, .max_children = 2},
 };
+// пока что не уверен насчет приоритета while - может и 0
 
 const KeywordInfo keywords_info[NUMBER_OF_KEYWORDS] = {
     {.name = "build_world", .id = KW_BUILD_WORLD, .is_builtin_func = false},

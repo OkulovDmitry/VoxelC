@@ -4,11 +4,14 @@
 #include <stdlib.h>
 
 #include "VoxelC.h"
+#include "bytecode.h"
+#include "cpu.h"
 #include "my_assert.h"
 #include "tree_core.h"
 #include "tree_dump.h"
 #include "tree_errors.h"
 
+int spu_assemble(const char* in_asm, const char* out_bin);
 void clear_bufer(void);
 tree_err_t source_file_choose(Tree* t, char* name);
 
@@ -25,11 +28,24 @@ int main(void) {
 
     tree_dump_graph_at("AST_PROGRAM", &t, __FILE__, __LINE__, "main");
 
-    printf("Program output:\n");
-    err = interpret_ast(&t);
+    err = backend_compile_asm(&t, "out.asm");
+    printf("VoxelC to bakend_compile_asm returned: %i\n", err);
     ASSERT_MSG(err == TREE_OK, tree_strerror(err));
-
     tree_destroy(&t);
+
+    printf("SPU output:\n");
+    if (spu_assemble("out.asm", "out.bin") == 0) {
+        int code_size    = 0;
+        code_t* bytecode = bytecode_read("out.bin", &code_size);
+        if (bytecode != NULL) {
+            CPU cpu = {0};
+            if (cpu_ctor(&cpu, code_size CPU_PLACE_OUT("SPU")) == CPU_OK) {
+                cpu_run(&cpu, bytecode, code_size);
+                cpu_dtor(&cpu);
+            }
+            free(bytecode);
+        }
+    }
 
     int sys_res = system("cmd.exe /c start http://localhost:8000/logs/html/log.html 2>/dev/null");
     (void)sys_res;
