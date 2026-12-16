@@ -1,0 +1,22 @@
+// Решение квадратного уравнения
+a = 1;
+b = -5;
+c = 6;
+
+D = b * b - 4 * a * c;
+
+if_solid (D > 0) {
+    x1 = (-b + sqrt(D)) / (2 * a);
+    x2 = (-b - sqrt(D)) / (2 * a);
+    log(2);
+    log(x1);
+    log(x2);
+} if_air {
+    if_solid (D == 0) {
+        x = -b / (2 * a);
+        log(1);
+        log(x);
+    } if_air {
+        log(0);
+    }
+}

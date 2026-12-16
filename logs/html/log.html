@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+ <meta charset="UTF-8">
+ <title>Tree Lifecycle Log</title>
+<style>
+   body {
+       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+       background-color: #13161A;
+       color: #C9D1D9;
+       padding: 30px;
+       margin: 0;
+   }
+   h1 {
+       color: #F0F6FC;
+       border-bottom: 2px solid #30363D;
+       padding-bottom: 10px;
+   }
+   .dump-card {
+       background-color: #1E232A;
+       border: 1px solid #30363D;
+       border-left: 5px solid #58A6FF;
+       border-radius: 6px;
+       padding: 20px;
+       margin-bottom: 25px;
+       box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+   }
+   .meta {
+       font-size: 0.95em;
+       color: #85c1e9;
+       margin-bottom: 10px;
+   }
+   .meta-func { color: #dcdcaa; font-weight: bold; }
+   .meta-file { color: #ce9178; }
+   .stats-table {
+       border-collapse: collapse;
+       margin: 10px;
+   }
+   .stats-table td {
+       padding: 4px 15px 4px 0;
+   }
+   .var-name { color: #9cdcfe; font-weight: bold; }
+   .var-val { color: #b5cea8; }
+ .graph-container {
+   position: relative;
+   background-color: #1B1F24;
+   border: 1px solid #30363D;
+   border-radius: 4px;
+   margin-top: 15px;
+   width: 100%;
+   height: 75vh;
+   overflow: hidden;
+   cursor: grab;
+ }
+    img {
+        max-width: 100%;
+        max-height: 85vh;
+        height: auto;
+    }
+    img.zoomed {
+        max-width: none;
+        max-height: none;
+        cursor: zoom-out;
+    }
+       /* темный скроллбар */
+       ::-webkit-scrollbar {
+           width: 10px;
+           height: 10px;
+       }
+       ::-webkit-scrollbar-track {
+           background: #16191E;
+           border-radius: 4px;
+       }
+       ::-webkit-scrollbar-thumb {
+           background: #38414D;
+           border-radius: 4px;
+       }
+       ::-webkit-scrollbar-thumb:hover {
+           background: #555555;
+    }
+    .error {
+        background-color: #3a1d1d;
+        border-left: 5px solid #f85149;
+        color: #ffb4ae;
+        padding: 10px 15px;
+        margin: 15px 0;
+        border-radius: 4px;
+   }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.graph-container').forEach(container => {
+    const img = container.querySelector('img');
+    if (!img) return;
+    const hint = document.createElement('div');
+    hint.className = 'zoom-hint';
+    hint.textContent = 'Щипок / Ctrl+колесо: зум | Свайп 2 пальцами / ЛКМ: двигать | Двойной клик: сброс';
+    container.appendChild(hint);
+
+    let scale = 1, panX = 0, panY = 0;
+    let isDragging = false, startX = 0, startY = 0;
+
+    const update = () => {
+      img.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    };
+
+    container.addEventListener('wheel', e => {
+      e.preventDefault();
+      if (e.ctrlKey) {
+        const rect = container.getBoundingClientRect();
+        const xs = (e.clientX - rect.left - panX) / scale;
+        const ys = (e.clientY - rect.top - panY) / scale;
+        const clampedDelta = Math.max(-25, Math.min(25, e.deltaY));
+        const zoomFactor = Math.exp(-clampedDelta * 0.003);
+        const newScale = Math.min(Math.max(0.2, scale * zoomFactor), 10);
+        panX = e.clientX - rect.left - xs * newScale;
+        panY = e.clientY - rect.top - ys * newScale;
+        scale = newScale;
+      } else {
+        panX -= e.deltaX;
+        panY -= e.deltaY;
+      }
+      update();
+    }, { passive: false });
+
+    container.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      isDragging = true;
+      startX = e.clientX - panX;
+      startY = e.clientY - panY;
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      panX = e.clientX - startX;
+      panY = e.clientY - startY;
+      update();
+    });
+
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    container.addEventListener('dblclick', () => {
+      scale = 1; panX = 0; panY = 0;
+      update();
+    });
+  });
+});
+</script>
+</head>
+<body>
+<h1>Tree Execution History</h1>
+<div class="dump-card">
+  <div class="meta">Dump called from <span class="meta-func">main()</span> at <span class="meta-file">src/main.c:26</span></div>
+  <div class="meta">Tree <span class="meta-func">t</span> created in <span class="meta-func">tree_load_to_bufer()</span> at <span class="meta-file">src/ds/tree/tree_ops.c:144</span></div>
+  <div class="meta"><strong>DUMP #1</strong> | Mode: <span class="meta-func">ARCS</span> | File: <span class="meta-file">./logs/svg/AST_PROGRAM_ortho.svg</span></div>
+  <table class="stats-table">
+    <tr><td class="var-name">Size:</td><td class="var-val">83</td><td class="var-name">Key of root:</td><td class="var-val">24</td><td class="var-name">Data of root:</td><td class="var-val">;</td><td class="var-name">Key of left child:</td><td class="var-val">12</td><td class="var-name">Key of right child:</td><td class="var-val">28</td></tr>
+  </table>
+  <div class="graph-container">
+    <img src="../svg/AST_PROGRAM_ortho.svg" alt="List State">
+  </div>
+</div>
