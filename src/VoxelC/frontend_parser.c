@@ -322,6 +322,70 @@ static Node* parse_statement(Parser* p) {
             return create_new_node(p, OP_TYPE, (NodeElem){.op_data = OP_IF}, cond, then_branch);
         }
 
+        if (strcmp(word, "render_while") == 0) {
+            skip_ws(p);
+            if (*p->pos != '(') {
+                p->err = TREE_CORRYPTED;
+                return NULL;
+            }
+
+            Node* cond = parse_condition(p);
+            if (!cond) {
+                p->err = TREE_CORRYPTED;
+                return NULL;
+            }
+
+            skip_ws(p);
+            if (*p->pos != ')') {
+                p->err = TREE_CORRYPTED;
+                tree_node_destroy(cond);
+                return NULL;
+            }
+            p->pos++;
+
+            Node* body = parse_block(p);
+            if (p->err != TREE_OK) {
+                tree_node_destroy(cond);
+                return NULL;
+            }
+            return create_new_node(p, OP_TYPE, (NodeElem){.op_data = OP_WHILE}, cond, body);
+        }
+
+        if (strcmp(word, "mine") == 0) {
+            skip_ws(p);
+            if (*p->pos != '(') {
+                p->err = TREE_CORRYPTED;
+                return NULL;
+            }
+            p->pos++;
+
+            char var_name[MAX_VAR_LEN] = {0};
+            while (isalnum((unsigned char)*p->pos) || *p->pos == '_') {
+                if (len + 1 >= MAX_VAR_LEN) {
+                    p->err = TREE_VAR_WRONG_FORMAT;
+                    return NULL;
+                }
+                var_name[len++] = *p->pos++;
+            }
+            var_name[len] = '\0';
+
+            skip_ws(p);
+            if (*p->pos != ')') {
+                p->err = TREE_CORRYPTED;
+                return NULL;
+            }
+            p->pos++;
+
+            size_t idx = 0;
+            p->err = var_get_or_add(p->tree->var_table, var_name, &idx);
+            if (p->err != TREE_OK) return NULL;
+
+            Node* var = create_new_node(p, VAR_TYPE, (NodeElem){.var_data = idx}, NULL, NULL);
+            if (!var) return NULL;
+
+            return create_new_node(p, OP_TYPE, (NodeElem){.op_data = OP_MINE}, NULL, var);
+        }
+
         skip_ws(p);
         if (!(*p->pos == '=' && p->pos[1] != '=')) {  // значит это вызов функции или выражение
             p->pos = statement_pos;
