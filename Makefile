@@ -1,52 +1,43 @@
 CC       := gcc
 CFLAGS   := -Wall -Wextra -Wshadow -Wpedantic -g -O2 -MMD -MP
-CFLAGS   += -Iinclude
-CFLAGS   += -Iinclude/common -Iinclude/VoxelC -Iinclude/ds -Iinclude/ds/tree
+CFLAGS   += -Iinclude -Iinclude/common -Iinclude/VoxelC -Iinclude/ds -Iinclude/ds/tree -Iinclude/spu
 LDFLAGS  := -O2
 LDLIBS   := -lm
 
-SRC_DIR   := src
-INC_DIR   := include
-OBJ_DIR   := obj
-LOGS_DIR  := logs
+SRC_DIR  := src
+OBJ_DIR  := obj
+LOGS_DIR := logs
 
 SRCS := $(wildcard $(SRC_DIR)/*.c) \
         $(wildcard $(SRC_DIR)/common/*.c) \
         $(wildcard $(SRC_DIR)/VoxelC/*.c) \
         $(wildcard $(SRC_DIR)/ds/*.c) \
-        $(wildcard $(SRC_DIR)/ds/tree/*.c)
+        $(wildcard $(SRC_DIR)/ds/tree/*.c) \
+        $(wildcard $(SRC_DIR)/spu/*.c)
 
 OBJS := $(patsubst $(SRC_DIR)/%.c, $(OBJ_DIR)/%.o, $(SRCS))
 DEPS := $(OBJS:.o=.d)
 
-TARGET := VoxelC
+# Общие файлы (включая asm.o, но без точек входа main.o и decoder_main.o)
+BASE_OBJS := $(filter-out $(OBJ_DIR)/main.o $(OBJ_DIR)/spu/decoder_main.o, $(OBJS))
 
-.PHONY: all run clean dirs help
+TARGET     := VoxelC
+DEC_TARGET := decoder
 
-all: dirs $(TARGET)
+.PHONY: all run clean dirs
+
+all: $(TARGET)
 
 dirs:
-	@mkdir -p $(OBJ_DIR)/common $(OBJ_DIR)/VoxelC $(OBJ_DIR)/ds/tree
+	@mkdir -p $(OBJ_DIR)/common $(OBJ_DIR)/VoxelC $(OBJ_DIR)/ds/tree $(OBJ_DIR)/spu
 	@mkdir -p $(LOGS_DIR)/dot $(LOGS_DIR)/svg $(LOGS_DIR)/txt $(LOGS_DIR)/html
 
-$(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(LDLIBS)
+$(TARGET): $(BASE_OBJS) $(OBJ_DIR)/main.o | dirs
+	$(CC) $(CFLAGS) $(filter-out dirs, $^) -o $@ $(LDFLAGS) $(LDLIBS)
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
+$(DEC_TARGET): $(BASE_OBJS) $(OBJ_DIR)/spu/decoder_main.o | dirs
+	$(CC) $(CFLAGS) $(filter-out dirs, $^) -o $@ $(LDFLAGS) $(LDLIBS)
+
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | dirs
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
-
-run: all
-	./$(TARGET)
-
-clean:
-	rm -rf $(OBJ_DIR) $(LOGS_DIR) errors.log
-
--include $(DEPS)
-
-help:
-	@echo "Доступные цели:"
-	@echo "  make          - собрать проект"
-	@echo "  make run      - собрать и запустить"
-	@echo "  make clean    - удалить obj и logs"
-	@echo "  make help     - показать эту справку"
