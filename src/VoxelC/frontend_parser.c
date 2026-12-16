@@ -89,6 +89,17 @@ static tree_err_t var_get_or_add(VarTable* table, const char* name, size_t* idx)
     return TREE_VAR_WRONG_FORMAT;
 }
 
+static bool is_block_statement(const Node* stmt) {
+    if (!stmt || stmt->type != OP_TYPE) return false;
+    OpType op = stmt->data.op_data;
+    if (op == OP_IF || op == OP_WHILE) return true;
+    if (op == OP_SEQ && stmt->right && stmt->right->type == OP_TYPE) {
+        OpType right_op = stmt->right->data.op_data;
+        return (right_op == OP_IF || right_op == OP_WHILE);
+    }
+    return false;
+}
+
 static Node* create_new_node(Parser* p, NodeType type, NodeElem data, Node* left, Node* right) {
     Node* n = calloc(1, sizeof(Node));
     if (!n) {
@@ -133,11 +144,7 @@ static Node* parse_program(Parser* p) {
     while (true) {
         skip_ws(p);
         // Если предыдущая инструкция не была блоком if/else, требуем ';'
-        bool was_block = (first_statement->type == OP_TYPE &&
-                          (first_statement->data.op_data == OP_IF ||
-                           (first_statement->data.op_data == OP_SEQ && first_statement->right &&
-                            first_statement->right->type == OP_TYPE &&
-                            first_statement->right->data.op_data == OP_IF)));
+        bool was_block = is_block_statement(first_statement);
 
         if (*(p->pos) == ';') {
             p->pos++;
@@ -220,11 +227,7 @@ static Node* parse_block(Parser* p) {
 
     while (true) {
         skip_ws(p);
-        bool was_if = (first->type == OP_TYPE &&
-                       (first->data.op_data == OP_IF ||
-                        (first->data.op_data == OP_SEQ && first->right &&
-                         first->right->type == OP_TYPE &&
-                         first->right->data.op_data == OP_IF)));
+        bool was_if = is_block_statement(first);
 
         if (*p->pos == ';') {
             p->pos++;
@@ -328,6 +331,7 @@ static Node* parse_statement(Parser* p) {
                 p->err = TREE_CORRYPTED;
                 return NULL;
             }
+            p->pos++;
 
             Node* cond = parse_condition(p);
             if (!cond) {
@@ -358,7 +362,9 @@ static Node* parse_statement(Parser* p) {
                 return NULL;
             }
             p->pos++;
+            skip_ws(p);
 
+            len                        = 0;
             char var_name[MAX_VAR_LEN] = {0};
             while (isalnum((unsigned char)*p->pos) || *p->pos == '_') {
                 if (len + 1 >= MAX_VAR_LEN) {
@@ -377,7 +383,7 @@ static Node* parse_statement(Parser* p) {
             p->pos++;
 
             size_t idx = 0;
-            p->err = var_get_or_add(p->tree->var_table, var_name, &idx);
+            p->err     = var_get_or_add(p->tree->var_table, var_name, &idx);
             if (p->err != TREE_OK) return NULL;
 
             Node* var = create_new_node(p, VAR_TYPE, (NodeElem){.var_data = idx}, NULL, NULL);
@@ -555,8 +561,8 @@ tree_err_t frontend_read(Tree* t, const char* name) {
     t->root  = parse_program(&p);
     if (p.err == TREE_OK) {
         skip_ws(&p);
-        if (*p.pos != '\0') p.err = TREE_CORRYPTED;
         if (!t->root) p.err = ERROR_NULL_FILE;
+        if (*p.pos != '\0') p.err = TREE_CORRYPTED;
     }
     if (p.err != TREE_OK) {
         tree_destroy(t);

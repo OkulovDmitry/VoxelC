@@ -101,7 +101,8 @@ static tree_err_t count_node(Counter* p, Node* n, double* count) {
 
     if (n->type == OP_TYPE) {
         if (n->data.op_data == OP_SEQ || n->data.op_data == OP_ASS ||
-            n->data.op_data == OP_IF || n->data.op_data == OP_ELSE) {
+            n->data.op_data == OP_IF || n->data.op_data == OP_ELSE ||
+            n->data.op_data == OP_MINE || n->data.op_data == OP_WHILE) {
             p->can_count = false;
             return TREE_OK;
         }
@@ -183,10 +184,34 @@ static tree_err_t eval_stmt(Node** node_ptr, Counter* p, const char* tex_name) {
         return TREE_OK;
     }
 
+    if (n->type == OP_TYPE && n->data.op_data == OP_WHILE) {
+        while (p->err == TREE_OK) {
+            double cond_val = 0;
+            Counter p_cond  = {.tree = p->tree, .err = TREE_OK, .can_count = true};
+            p->err          = count_node(&p_cond, u, &cond_val);
+            if (p->err != TREE_OK) return p->err;
+
+            if (fabs(cond_val) <= 1e-12) break;
+            if (v) {
+                p->err = eval_stmt(&R_(n), p, tex_name);
+            }
+        }
+
+        return p->err;
+    }
+
     if (n->type == OP_TYPE && n->data.op_data == OP_LOG) {
         double val   = 0;
         Counter p_pr = {.tree = p->tree, .err = TREE_OK, .can_count = true};
         return count_node(&p_pr, n, &val);
+    }
+
+    if (n->type == OP_TYPE && n->data.op_data == OP_MINE) {
+        if (!v || v->type != VAR_TYPE) return TREE_CORRYPTED;
+        double val = 0;
+        if (scanf("%lf", &val) != 1) return TREE_CORRYPTED;
+        VAR_(v) = val;
+        return TREE_OK;
     }
 
     return TREE_OK;

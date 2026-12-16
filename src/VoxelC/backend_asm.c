@@ -202,6 +202,28 @@ static tree_err_t emit_stmt(AsmGen* gen, const Node* node) {
                 emit_expr(gen, R_(node));
                 fprintf(gen->out, "OUT\n");
                 return gen->err;
+            
+            case OP_MINE:
+                const Node* var_node = R_(node);
+                const char* var_name = gen->tree->var_table->vars[VAR_(var_node)].name;
+                fprintf(gen->out, "IN\n");
+                fprintf(gen->out, "POP [%zu] ; %s\n", VAR_(var_node), var_name);
+                return gen->err;
+
+            case OP_WHILE:
+                int label_id = gen->next_label_id++;
+
+                char label_start[64] = {0};
+                char label_end[64]  = {0};
+                snprintf(label_start, sizeof(label_start), "WHILE_START%d", label_id);
+                snprintf(label_end, sizeof(label_end), "WHILE_END%d", label_id);
+
+                fprintf(gen->out, "%s:\n", label_start);
+                emit_cond_false_jump(gen, L_(node), label_end);
+                emit_stmt(gen, R_(node));
+                fprintf(gen->out, "JMP %s\n", label_start);
+                fprintf(gen->out, "%s:\n", label_end);
+                return gen->err;
 
             default:
                 break;

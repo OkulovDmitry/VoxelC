@@ -1,0 +1,6 @@
+digraph tree {
+  graph [dpi=110, bgcolor="#1B1F24", splines=true, pad=0.5, nodesep=1.6, ranksep=1.5];
+  node  [shape=rectangle, style="rounded,filled", fontcolor="#E6EDF3", fontsize=30, width=6.2, height=2.5, penwidth=3];
+  edge  [penwidth=2, arrowsize=1.0];
+  { rank=TB; }
+}

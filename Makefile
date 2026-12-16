@@ -32,6 +32,10 @@ dirs:
 	@mkdir -p $(OBJ_DIR)/common $(OBJ_DIR)/VoxelC $(OBJ_DIR)/ds/tree $(OBJ_DIR)/spu
 	@mkdir -p $(LOGS_DIR)/dot $(LOGS_DIR)/svg $(LOGS_DIR)/txt $(LOGS_DIR)/html
 
+run: $(TARGET)
+	./$(TARGET)
+
+
 $(TARGET): $(BASE_OBJS) $(OBJ_DIR)/main.o | dirs
 	$(CC) $(CFLAGS) $(filter-out dirs, $^) -o $@ $(LDFLAGS) $(LDLIBS)
 
