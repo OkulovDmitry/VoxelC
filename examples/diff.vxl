@@ -1,0 +1,35 @@
+mine(target);
+
+count = 0;
+num = 1;
+
+render_while(count < target) {
+    num = num + 1;
+    is_prime = 1;
+    div = 2;
+
+    render_while(div < num) {
+        rem = num;
+        render_while(rem >= div) {
+            rem = rem - div;
+        }
+
+        check = 1;
+        render_while(rem == 0) {
+            render_while(check == 1) {
+                is_prime = 0;
+                check = 0;
+            }
+            rem = 1;
+        }
+
+        div = div + 1;
+    }
+
+    render_while(is_prime == 1) {
+        count = count + 1;
+        is_prime = 0;
+    }
+}
+
+log(num);

@@ -10,6 +10,7 @@
 #include "my_assert.h"
 #include "tree_core.h"
 #include "tree_ops.h"
+
 #include "tree_traverse.h"
 
 typedef struct {
@@ -71,7 +72,9 @@ static tree_err_t var_get_or_add(VarTable* table, const char* name, size_t* idx)
         if (table->size >= table->capacity) {
             size_t new_cap = table->capacity * 2 + 1;
             if (new_cap > MAX_VARS) new_cap = MAX_VARS;
-            if (new_cap <= table->capacity) return TREE_VARS_OVERFLOW;
+            if (new_cap <= table->capacity) {
+                return TREE_VARS_OVERFLOW;
+            }
             Variable* tmp = realloc(table->vars, new_cap * sizeof(Variable));
             if (!tmp) return TREE_NO_MEM;
             table->vars     = tmp;
@@ -118,15 +121,6 @@ static Node* create_new_node(Parser* p, NodeType type, NodeElem data, Node* left
     if (right) right->head = n;
     p->tree->size++;
     return n;
-}
-
-static bool find_unary_func(const char* word, OpType* op) {
-    for (int i = 0; i < NUMBER_OF_OPERATIONS; i++)
-        if (op_info[i].max_children == 1 && strcmp(word, op_info[i].operation_ord) == 0) {
-            *op = (OpType)i;
-            return true;
-        }
-    return false;
 }
 
 static Node* parse_expr(Parser* p);
@@ -384,7 +378,10 @@ static Node* parse_statement(Parser* p) {
 
             size_t idx = 0;
             p->err     = var_get_or_add(p->tree->var_table, var_name, &idx);
-            if (p->err != TREE_OK) return NULL;
+            if (p->err != TREE_OK) {
+                tree_dump_graph_at("BEFORE_VARS_OVERFLOW", p->tree, __FILE__, __LINE__, "parse_statement");
+                return NULL;
+            }
 
             Node* var = create_new_node(p, VAR_TYPE, (NodeElem){.var_data = idx}, NULL, NULL);
             if (!var) return NULL;
@@ -407,7 +404,10 @@ static Node* parse_statement(Parser* p) {
 
         size_t idx = 0;
         p->err     = var_get_or_add(p->tree->var_table, word, &idx);
-        if (p->err != TREE_OK) return NULL;
+        if (p->err != TREE_OK) {
+            tree_dump_graph_at("BEFORE_VARS_OVERFLOW", p->tree, __FILE__, __LINE__, "parse_statement");
+            return NULL;
+        }
 
         Node* var_node = create_new_node(p, VAR_TYPE, (NodeElem){.var_data = idx}, NULL, NULL);
         if (!var_node) return NULL;
@@ -481,7 +481,10 @@ static Node* parse_factor(Parser* p) {
         }
         size_t idx = 0;
         p->err     = var_get_or_add(p->tree->var_table, word, &idx);
-        if (p->err != TREE_OK) return NULL;
+        if (p->err != TREE_OK) {
+            tree_dump_graph_at("BEFORE_VARS_OVERFLOW", p->tree, __FILE__, __LINE__, "parse_statement");
+            return NULL;
+        }
         NodeElem d = {.var_data = idx};
         return create_new_node(p, VAR_TYPE, d, NULL, NULL);
     }

@@ -29,7 +29,7 @@
 #define VAR_POISON ((double)0x8BADF00DU)
 
 enum {
-    MAX_VARS          = 200,
+    MAX_VARS          = 1000000,
     MAX_VAR_LEN       = 20,
     TREE_MAX_BUF_CAP  = 100000,
     MAX_NODE_LEN      = 1000,
