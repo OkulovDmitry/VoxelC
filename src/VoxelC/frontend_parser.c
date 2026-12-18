@@ -284,6 +284,17 @@ static Node* parse_statement(Parser* p) {
         return attach_children(mine_node, NULL, var_node);
     }
 
+    // Возврат: save_world expr;
+    if (is_op(p, OP_RET)) {
+        Node* ret_node = take_ast_tok(p);
+        Node* expr     = parse_expr(p);
+        if (!expr) {
+            tree_node_destroy(ret_node);
+            return NULL;
+        }
+        return attach_children(ret_node, NULL, expr);
+    }
+
     // voxel var = expr;
     if (is_char(p, 'V')) {
         consume_char(p, 'V', "");
@@ -322,14 +333,18 @@ static Node* parse_statement(Parser* p) {
         }
         return attach_children(ass_node, var_node, rhs);
     }
+
     return parse_condition(p);
 }
+
 static Node* parse_factor(Parser* p) {
     Node* tok = peek_tok(p, 0);
+
     if (!tok) {
         SYNTAX_ERR(p, "Unexpected End of World (EOF) inside expression");
         return NULL;
     }
+
     if (is_char(p, '(')) {
         consume_char(p, '(', "");
         Node* inner = parse_expr(p);
@@ -340,9 +355,11 @@ static Node* parse_factor(Parser* p) {
         }
         return inner;
     }
+
     if (tok->type == NUM_TYPE || tok->type == VAR_TYPE) {
         return take_ast_tok(p);
     }
+
     if (tok->type == OP_TYPE && is_unary_operation(NULL, tok->data.op_data) &&
         tok->data.op_data != OP_ADD && tok->data.op_data != OP_SUB) {
         Node* func_node = take_ast_tok(p);
@@ -350,21 +367,27 @@ static Node* parse_factor(Parser* p) {
             tree_node_destroy(func_node);
             return NULL;
         }
+
         Node* arg = parse_expr(p);
+
         if (!arg) {
             tree_node_destroy(func_node);
             return NULL;
         }
+
         if (!consume_char(p, ')', "Expected ')' after function argument")) {
             tree_node_destroy(func_node);
             tree_node_destroy(arg);
             return NULL;
         }
+
         return attach_children(func_node, NULL, arg);
     }
+    
     SYNTAX_ERR(p, "Expected number, variable, or '(expr)'");
     return NULL;
 }
+
 static Node* parse_unary(Parser* p);
 static Node* parse_power(Parser* p) {
     Node* base = parse_factor(p);
@@ -379,6 +402,7 @@ static Node* parse_power(Parser* p) {
     }
     return attach_children(pow_node, base, exp_node);
 }
+
 static Node* parse_unary(Parser* p) {
     if (is_op(p, OP_ADD) || is_op(p, OP_SUB)) {
         bool is_plus = is_op(p, OP_ADD);
@@ -397,6 +421,7 @@ static Node* parse_unary(Parser* p) {
     }
     return parse_power(p);
 }
+
 static Node* parse_term(Parser* p) {
     Node* left = parse_unary(p);
     if (!left) return NULL;
@@ -412,6 +437,7 @@ static Node* parse_term(Parser* p) {
     }
     return left;
 }
+
 static Node* parse_expr(Parser* p) {
     Node* left = parse_term(p);
     if (!left) return NULL;
@@ -427,6 +453,7 @@ static Node* parse_expr(Parser* p) {
     }
     return left;
 }
+
 tree_err_t frontend_read(Tree* t, const char* name) {
     TokenList tokens   = {0};
     tree_err_t lex_err = lexer_tokenize(t, name, &tokens);

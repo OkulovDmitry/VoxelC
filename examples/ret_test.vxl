@@ -1,0 +1,10 @@
+// examples/ret_test.vxl
+build_world() {
+    voxel x = 10;
+    if_solid (x > 5) {
+        log(x);
+        save_world 0;
+    }
+    log(999);
+    save_world 0;
+}
