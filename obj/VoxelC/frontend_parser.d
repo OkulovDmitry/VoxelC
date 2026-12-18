@@ -5,7 +5,8 @@ obj/VoxelC/frontend_parser.o: src/VoxelC/frontend_parser.c \
  include/ds/tree/tree_core.h include/ds/tree/ast_defs.h \
  include/ds/tree/tree_dump.h include/ds/tree/tree_io.h \
  include/ds/tree/tree_ops.h include/ds/tree/tree_traverse.h \
- include/ds/tree/tree_validate.h include/VoxelC/ast_ops.h
+ include/ds/tree/tree_validate.h include/VoxelC/ast_ops.h \
+ include/VoxelC/frontend_lexer.h
 include/VoxelC/frontend_parser.h:
 include/ds/tree/tree.h:
 include/ds/tree/dot_tree_generation.h:
@@ -20,3 +21,4 @@ include/ds/tree/tree_ops.h:
 include/ds/tree/tree_traverse.h:
 include/ds/tree/tree_validate.h:
 include/VoxelC/ast_ops.h:
+include/VoxelC/frontend_lexer.h:
