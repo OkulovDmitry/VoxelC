@@ -86,3 +86,27 @@ ASSERT FAILED: err == TREE_OK && t->root != ((void *)0)
  --------------------------------- dump ---------------------------------
 Note: If there is no tree dump, it is not in text format.
  ------------------------------- end dump -------------------------------
+
+ASSERT FAILED: err == TREE_OK && t->root != ((void *)0)
+  at src/main.c:82 in source_file_choose()
+ msg: tree is not valid
+
+ --------------------------------- dump ---------------------------------
+Note: If there is no tree dump, it is not in text format.
+ ------------------------------- end dump -------------------------------
+
+ASSERT FAILED: err == TREE_OK && t->root != ((void *)0)
+  at src/main.c:82 in source_file_choose()
+ msg: tree is not valid
+
+ --------------------------------- dump ---------------------------------
+Note: If there is no tree dump, it is not in text format.
+ ------------------------------- end dump -------------------------------
+
+ASSERT FAILED: err == TREE_OK && t->root != ((void *)0)
+  at src/main.c:82 in source_file_choose()
+ msg: tree is not valid
+
+ --------------------------------- dump ---------------------------------
+Note: If there is no tree dump, it is not in text format.
+ ------------------------------- end dump -------------------------------

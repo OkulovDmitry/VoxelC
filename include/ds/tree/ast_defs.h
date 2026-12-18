@@ -77,6 +77,9 @@ typedef enum {
     OP_GT    = 20,
     OP_LE    = 21,
     OP_GE    = 22,
+    OP_FUNC  = 23,
+    OP_CALL  = 24,
+    OP_ARG   = 25,
     NUMBER_OF_OPERATIONS,
 } OpType;
 

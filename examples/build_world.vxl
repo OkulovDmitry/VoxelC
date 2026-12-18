@@ -1,0 +1,7 @@
+// examples/build_world.vxl
+build_world() {
+    voxel a = 3;
+    voxel b = 4;
+    voxel c = sqrt(a * a + b * b);
+    log(c);
+}

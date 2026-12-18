@@ -1,0 +1,4 @@
+//   examples/first_errors_check.vxl
+voxel a = 10;
+voxel b = 20
+log(a + b);

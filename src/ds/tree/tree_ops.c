@@ -29,8 +29,10 @@ const OpInfo op_info[NUMBER_OF_OPERATIONS] = {
     {.operation_ord = ">", .operation_tex = ">", .priority = 0, .min_children = 2, .max_children = 2},
     {.operation_ord = "<=", .operation_tex = "<=", .priority = 0, .min_children = 2, .max_children = 2},
     {.operation_ord = ">=", .operation_tex = ">=", .priority = 0, .min_children = 2, .max_children = 2},
+    {.operation_ord = "func", .operation_tex = "func", .priority = 0, .min_children = 1, .max_children = 2},
+    {.operation_ord = "call", .operation_tex = "call", .priority = 4, .min_children = 1, .max_children = 2},
+    {.operation_ord = ",", .operation_tex = ",", .priority = 0, .min_children = 2, .max_children = 2},
 };
-// пока что не уверен насчет приоритета while - может и 0
 
 const KeywordInfo keywords_info[NUMBER_OF_KEYWORDS] = {
     {.name = "build_world", .id = KW_BUILD_WORLD, .is_builtin_func = false},
@@ -48,6 +50,7 @@ const KeywordInfo keywords_info[NUMBER_OF_KEYWORDS] = {
     {.name = "render", .id = KW_RENDER, .is_builtin_func = true},
     {.name = "clear", .id = KW_CLEAR, .is_builtin_func = true},
     {.name = "wait", .id = KW_WAIT, .is_builtin_func = true},
+    {.name = "voxel", .id = KW_VOXEL, .is_builtin_func = false},
 };
 
 static void renumber_node(Node* n, int* counter) {

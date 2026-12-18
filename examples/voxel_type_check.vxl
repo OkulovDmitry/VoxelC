@@ -1,0 +1,13 @@
+// Считает сумму чисел от 1 до n
+voxel n = 0;
+mine(n);
+
+voxel sum = 0;
+voxel i = 1;
+
+render_while (i <= n) {
+    sum = sum + i;
+    i = i + 1;
+}
+
+log(sum);

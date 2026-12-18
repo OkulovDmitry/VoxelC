@@ -193,6 +193,18 @@ static bool lexer_parse_word(Lexer* lex, TokenList* tokens) {
         return true;
     }
 
+    if (strcmp(word, "voxel") == 0) {
+        NodeElem d = {.char_data = 'V'};
+        create_token_node(tokens, lex, CHAR_TYPE, d);
+        return true;
+    }
+
+    if (strcmp(word, "build_world") == 0) {
+        NodeElem d = {.char_data = 'B'};
+        create_token_node(tokens, lex, CHAR_TYPE, d);
+        return true;
+    }
+
     size_t idx = 0;
     lex->err   = var_get_or_add(lex->tree->var_table, word, &idx);
     if (lex->err != TREE_OK) return true;
