@@ -17,202 +17,301 @@ enum {
 };
 
 typedef struct {
-    char* pos;  // текущая позиция в t->bufer
+    char* pos;
     Tree* tree;
-    tree_err_t err;  // первая возникшая ошибка
+    tree_err_t err;
     size_t line;
 } Lexer;
 
-typedef struct {
-    Node** items;
-    size_t size;
-    size_t capacity;
-} TokenList;
+static void fill_tokens_poison(TokenList* tokens, size_t from) {
+    for (size_t i = from; i < tokens->capacity; i++) {
+        tokens->items[i] = NULL;
+    }
+}
 
-tree_err_t tokens_list_resize(TokenList* tokens) {
+static tree_err_t tokens_list_resize(TokenList* tokens) {
     ASSERT_MSG(tokens != NULL, tree_strerror(NULL_PTR));
 
     size_t new_cap = 2 * tokens->capacity + 1;
     if (new_cap > MAX_OF_TOKENS) return TREE_NO_MEM;
 
-    Node** old_items = tokens->items;
-    Node** temp      = realloc(tokens->items, new_cap);
+    Node** temp = realloc(tokens->items, new_cap * sizeof(Node*));
     if (!temp) return TREE_NO_MEM;
 
     tokens->items    = temp;
     tokens->capacity = new_cap;
-
-    ptrdiff_t delta = tokens->items - old_items;
-    if (delta != 0) {
-        update_tokens_ptrs(tokens->items, tokens->capacity, delta);
-    }  // тут я перевешиваю все указатели на токены
-
     fill_tokens_poison(tokens, tokens->size);
-
-    //tree_verify(tokens->size);
     return TREE_OK;
 }
 
-static void update_tokens_ptrs(Node** items, size_t capacity, ptrdiff_t delta) {
-    if (!items) return;
-
-    for (int i = 0; i < capacity; i++) {
-        items[i] += delta;
+void token_list_destroy(TokenList* tokens) {
+    if (!tokens || !tokens->items) return;
+    for (size_t i = 0; i < tokens->size; i++) {
+        if (tokens->items[i]) {
+            tree_node_destroy(tokens->items[i]);
+            tokens->items[i] = NULL;
+        }
     }
+    free(tokens->items);
+    tokens->items    = NULL;
+    tokens->size     = 0;
+    tokens->capacity = 0;
 }
 
-void fill_tokens_poison(TokenList* tokens, size_t from) {
-    for (size_t i = from; i < tokens->capacity; i++) tokens->items[i] = NULL;
-}
+static Node* create_token_node(TokenList* tokens, Lexer* lex, NodeType type, NodeElem data) {
+    if (tokens->size >= tokens->capacity) {
+        lex->err = tokens_list_resize(tokens);
+        if (lex->err != TREE_OK) return NULL;
+    }
 
-static Node* create_new_node(TokenList* tokens, Lexer* p, NodeType type, NodeElem data, Node* left, Node* right) {
     Node* n = calloc(1, sizeof(Node));
     if (!n) {
-        p->err = TREE_NO_MEM;
-        tree_node_destroy(left);
-        tree_node_destroy(right);
+        lex->err = TREE_NO_MEM;
         return NULL;
     }
-    n->key   = 0;
+    n->key   = (int)lex->line;  // сохраняем номер строки для отладки
     n->type  = type;
     n->data  = data;
-    n->left  = left;
-    n->right = right;
+    n->left  = NULL;
+    n->right = NULL;
     n->head  = NULL;
-    if (left) left->head = n;
-    if (right) right->head = n;
-    p->tree->size++;
 
-    if (tokens->size >= tokens->capacity) tokens_list_resize(tokens);
     tokens->items[tokens->size++] = n;
-
     return n;
 }
 
-static bool find_unary_func(const char* word, OpType* op) {
-    for (int i = 0; i < NUMBER_OF_OPERATIONS; i++)
-        if (op_info[i].max_children == 1 && strcmp(word, op_info[i].operation_ord) == 0) {
+static bool find_op_by_word(const char* word, OpType* op) {
+    for (int i = 0; i < NUMBER_OF_OPERATIONS; i++) {
+        if (strcmp(word, op_info[i].operation_ord) == 0) {
             *op = (OpType)i;
             return true;
         }
+    }
     return false;
 }
 
-void lexer_skip_ws(char* lex_pos) {
-    while (lex_pos == ' ' || lex_pos == '\r' || lex_pos == '\t')
-        lex_pos++;
+static bool is_keyword(const char* word) {
+    for (int i = 0; i < NUMBER_OF_KEYWORDS; i++) {
+        if (strcmp(word, keywords_info[i].name) == 0) return true;
+    }
+    return false;
 }
 
-bool lexer_skip_comments(Lexer* lex) {
+static bool var_name_ok(const char* name) {
+    if (!(isalpha((unsigned char)name[0])) && name[0] != '_') return false;
+    for (const char* p = name; *p; p++) {
+        if (!(isalnum((unsigned char)*p)) && *p != '_') return false;
+    }
+    return true;
+}
+
+static tree_err_t var_get_or_add(VarTable* table, const char* name, size_t* idx) {
+    if (!table || !name || !idx) return TREE_NULL_PTR;
+    if (is_keyword(name)) return TREE_VAR_WRONG_FORMAT;
+
+    for (size_t i = 0; i < table->size; i++) {
+        if (strcmp(name, table->vars[i].name) == 0) {
+            *idx = i;
+            return TREE_OK;
+        }
+    }
+
+    if (strlen(name) >= MAX_VAR_LEN) return TREE_VAR_WRONG_FORMAT;
+    if (!var_name_ok(name)) return TREE_VAR_WRONG_FORMAT;
+
+    if (table->size >= table->capacity) {
+        size_t new_cap = table->capacity * 2 + 1;
+        if (new_cap > MAX_VARS) new_cap = MAX_VARS;
+        if (new_cap <= table->capacity) return TREE_VARS_OVERFLOW;
+        Variable* tmp = realloc(table->vars, new_cap * sizeof(Variable));
+        if (!tmp) return TREE_NO_MEM;
+        table->vars     = tmp;
+        table->capacity = new_cap;
+        fill_vartable_poison(table, table->size);
+    }
+
+    snprintf(table->vars[table->size].name, (size_t)MAX_VAR_LEN, "%s", name);
+    table->vars[table->size].value = VAR_POISON;
+    *idx                           = table->size;
+    table->size++;
+    return TREE_OK;
+}
+
+static void lexer_skip_ws(Lexer* lex) {
+    while (*lex->pos == ' ' || *lex->pos == '\r' || *lex->pos == '\t' || *lex->pos == '\n') {
+        if (*lex->pos == '\n') lex->line++;
+        lex->pos++;
+    }
+}
+
+static bool lexer_skip_comments(Lexer* lex) {
     if (*lex->pos == '/' && *(lex->pos + 1) == '/') {
         lex->pos += 2;
-        while (lex->pos != '\n') {
+        while (*lex->pos != '\n' && *lex->pos != '\0') {
             lex->pos++;
         }
-        lex->pos++;
-        lex->line++;
         return true;
     }
     return false;
 }
 
-bool lexer_parse_num(Lexer* lex, TokenList* tokens) {
-    if (*lex->pos == '.' || isdigit(*lex->pos)) {
+static bool lexer_parse_num(Lexer* lex, TokenList* tokens) {
+    if (*lex->pos == '.' || isdigit((unsigned char)*lex->pos)) {
         char* end = NULL;
         double v  = strtod(lex->pos, &end);
         if (end == lex->pos) {
             lex->err = ERROR_INVALID_NODE_CONTENT;
-            //return NULL;
+            return true;
         }
         lex->pos   = end;
         NodeElem d = {.num_data = v};
-        if (!create_new_node(tokens, lex, NUM_TYPE, d, NULL, NULL)) lex->err = TREE_BUFER_CORRYPTED;
+        create_token_node(tokens, lex, NUM_TYPE, d);
         return true;
     }
     return false;
 }
 
-bool lexer_parse_word(Lexer* lex, TokenList* tokens) {
-    char* c = lex->pos;
-    if (isalpha((unsigned char)c) || c == '_') {
-        char word[MAX_VAR_LEN];
-        size_t len = 0;
-        while (isalnum((unsigned char)*lex->pos) || *lex->pos == '_') {
-            if (len + 1 >= MAX_VAR_LEN) {
-                lex->err = TREE_VAR_WRONG_FORMAT;
-                return NULL;
-            }
-            word[len++] = *lex->pos++;
+static bool lexer_parse_word(Lexer* lex, TokenList* tokens) {
+    char c = *lex->pos;
+    if (!(isalpha((unsigned char)c) || c == '_')) return false;
+
+    char word[MAX_VAR_LEN] = {0};
+    size_t len             = 0;
+    while (isalnum((unsigned char)*lex->pos) || *lex->pos == '_') {
+        if (len + 1 >= MAX_VAR_LEN) {
+            lex->err = TREE_VAR_WRONG_FORMAT;
+            return true;
         }
-        word[len] = '\0';
-        OpType op;
-        if (find_unary_func(word, &op)) {  // sin, cos, ln, sqrt, print
-            NodeElem d = {.op_data = op};
-            return create_new_node(l, OP_TYPE, d, NULL, NULL);
-        }
-        size_t idx = 0;
-        p->err     = var_get_or_add(p->tree->var_table, word, &idx);
-        if (p->err != TREE_OK) {
-            tree_dump_graph_at("BEFORE_VARS_OVERFLOW", p->tree, __FILE__, __LINE__, "parse_statement");
-            return NULL;
-        }
-        NodeElem d = {.var_data = idx};
-        return create_new_node(p, VAR_TYPE, d, NULL, NULL);
+        word[len++] = *lex->pos++;
     }
+    word[len] = '\0';
+
+    OpType op;
+    if (find_op_by_word(word, &op)) {  // if_solid, if_air, render_while, sqrt, log, mine...
+        NodeElem d = {.op_data = op};
+        create_token_node(tokens, lex, OP_TYPE, d);
+        return true;
+    }
+
+    size_t idx = 0;
+    lex->err   = var_get_or_add(lex->tree->var_table, word, &idx);
+    if (lex->err != TREE_OK) return true;
+
+    NodeElem d = {.var_data = idx};
+    create_token_node(tokens, lex, VAR_TYPE, d);
+    return true;
 }
 
-tree_err_t lexer_tokenize(Tree* t, const char* name) {
+static bool lexer_parse_comparison(Lexer* lex, TokenList* tokens) {
+    OpType op = NUMBER_OF_OPERATIONS;
+    int step  = 0;
+
+    if (strncmp(lex->pos, "==", 2) == 0) {
+        op   = OP_EQ;
+        step = 2;
+    } else if (strncmp(lex->pos, "!=", 2) == 0) {
+        op   = OP_NEQ;
+        step = 2;
+    } else if (strncmp(lex->pos, "<=", 2) == 0) {
+        op   = OP_LE;
+        step = 2;
+    } else if (strncmp(lex->pos, ">=", 2) == 0) {
+        op   = OP_GE;
+        step = 2;
+    } else if (*lex->pos == '<') {
+        op   = OP_LT;
+        step = 1;
+    } else if (*lex->pos == '>') {
+        op   = OP_GT;
+        step = 1;
+    }
+
+    if (step == 0) return false;
+
+    lex->pos += step;
+    NodeElem d = {.op_data = op};
+    create_token_node(tokens, lex, OP_TYPE, d);
+    return true;
+}
+
+static bool lexer_parse_arithmetic(Lexer* lex, TokenList* tokens) {
+    OpType op = NUMBER_OF_OPERATIONS;
+    switch (*lex->pos) {
+        case '+':
+            op = OP_ADD;
+            break;
+        case '-':
+            op = OP_SUB;
+            break;
+        case '*':
+            op = OP_MUL;
+            break;
+        case '/':
+            op = OP_DIV;
+            break;
+        case '^':
+            op = OP_POW;
+            break;
+        case '=':
+            op = OP_ASS;
+            break;
+        default:
+            return false;
+    }
+
+    lex->pos++;
+    NodeElem d = {.op_data = op};
+    create_token_node(tokens, lex, OP_TYPE, d);
+    return true;
+}
+
+static bool lexer_compare_punct(Lexer* lex, TokenList* tokens) {
+    char c = *lex->pos;
+    if (c == '(' || c == ')' || c == '{' || c == '}' || c == ',' || c == ';') {
+        lex->pos++;
+        NodeElem d = {.char_data = c};
+        create_token_node(tokens, lex, CHAR_TYPE, d);
+        return true;
+    }
+    return false;
+}
+
+tree_err_t lexer_tokenize(Tree* t, const char* name, TokenList* out_tokens) {
+    if (!t || !name || !out_tokens) return TREE_NULL_PTR;
+
     tree_err_t load_err = tree_load_to_bufer(t, name);
     if (load_err != TREE_OK) return load_err;
 
-    Node** items     = calloc(15, sizeof(Node*));
-    TokenList tokens = {.items = items, .size = 15, .capacity = 0};
-    Lexer lex        = {.tree = t, .line = 0, .pos = t->bufer, .err = TREE_OK};
+    size_t init_cap = 16;
+    Node** items    = calloc(init_cap, sizeof(Node*));
+    if (!items) return TREE_NO_MEM;
 
-    while (*lex.pos != '\0') {
-        lexer_skip_ws(lex.pos);
+    TokenList tokens = {.items = items, .size = 0, .capacity = init_cap};
+    Lexer lex        = {.tree = t, .line = 1, .pos = t->bufer, .err = TREE_OK};
 
-        if (lexer_skip_comments(&lex))
-            continue;
+    while (true) {
+        lexer_skip_ws(&lex);
+        if (*lex.pos == '\0') break;
 
-        if (lexer_parse_num(&lex, &tokens)) {
-            if (lex.err != TREE_OK) return lex.err;
+        if (lexer_skip_comments(&lex)) continue;
+
+        if (lexer_parse_num(&lex, &tokens) ||
+            lexer_parse_word(&lex, &tokens) ||
+            lexer_parse_comparison(&lex, &tokens) ||
+            lexer_parse_arithmetic(&lex, &tokens) ||
+            lexer_compare_punct(&lex, &tokens)) {
+            if (lex.err != TREE_OK) {
+                token_list_destroy(&tokens);
+                return lex.err;
+            }
             continue;
         }
 
-        if (lexer_parse_word(&lex)) {
-            if (lex.err != TREE_OK) return lex.err;
-            continue;
-        }
-
-        if (lexer_parse_comparison(&lex))
-            continue;
-
-        if (lexer_parse_arithmetic(&lex))
-            continue;
-
-        if (lexer_compare_punct(&lex))
-            continue;
-
-        if (*lex.pos != '\0') {
-            error_logging();
-        }
-
-        break;
+        fprintf(stderr, "Lexer error at line %zu: unexpected symbol '%c'\n", lex.line, *lex.pos);
+        token_list_destroy(&tokens);
+        return TREE_CORRYPTED;
     }
 
-    /*t->root  = parse_program(&p);
-    if (p.err == TREE_OK) {
-        skip_ws(&p);
-        if (!t->root) p.err = ERROR_NULL_FILE;
-        if (*p.pos != '\0') p.err = TREE_CORRYPTED;
-    }
-    if (p.err != TREE_OK) {
-        tree_destroy(t);
-        return p.err;
-    }
-    tree_renumber(t);
-    return tree_verify(t);*/
-
-    // return tokens_verify(TokenList* tokens);
+    *out_tokens = tokens;
+    return TREE_OK;
 }
